@@ -1,5 +1,14 @@
 __pycache__/
+*.pyc
 
 .env
 
 venv/
+.venv/
+
+# Phase 2 eval run artifacts (answers, metrics, cached judge results)
+eval/.cache/
+eval/results.json
+
+# Phase 3 test artifacts
+.pytest_cache/

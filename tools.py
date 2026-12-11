@@ -26,6 +26,8 @@ def get_order_status(order_id: str) -> str:
     Look up the current status of an order using its order ID.
     Use this when the customer asks where their order is, when it will
     arrive, or what stage it's at (e.g. "Where is my order ORD1005?").
+    Call this at most once per customer turn and reuse the result.
+    Mention the current location only if the customer asks where it is.
     The order_id should look like ORD1001, ORD1002, etc.
     """
     connection = get_db_connection()
@@ -53,6 +55,8 @@ def get_order_details(order_id: str) -> str:
     Get full details about an order: product name, amount paid, payment
     method, and order date. Use this when the customer asks about what
     they ordered, how much they paid, or which payment method was used.
+    Do not use it to verify a payment method the customer already provided;
+    refund policy questions should use search_store_policies instead.
     """
     connection = get_db_connection()
     cursor = connection.cursor()
@@ -77,10 +81,11 @@ def get_order_details(order_id: str) -> str:
 @tool
 def initiate_return(order_id: str, reason: str) -> str:
     """
-    Start a return request for an order. Use this when the customer
-    explicitly wants to return an item and has given a reason
-    (e.g. "I want to return ORD1003, it doesn't fit").
-    This only works if the order status is 'Delivered'.
+    Start a return request for a specific order. Use this ONLY after the
+    customer explicitly asks to start or submit the return and gives a reason
+    (e.g. "Please start a return for ORD1003; it doesn't fit"). Questions about
+    whether a return is possible or how a hypothetical refund works are not
+    authorization to use this tool. Verify the order is delivered first.
     """
     connection = get_db_connection()
     cursor = connection.cursor()

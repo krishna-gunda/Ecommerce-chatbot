@@ -1,11 +1,45 @@
-langchain==0.3.7
+# E-commerce Support Chatbot dependencies.
+#
+# Python 3.13 compatibility notes (2026-12-10):
+#   The original pins required numpy<2.0.0, but NumPy 1.26 has no Python 3.13
+#   wheel and cannot compile here (no C/C++ toolchain). Only the blocking
+#   packages were raised:
+#     - langchain 0.3.7            -> 0.3.27
+#     - langchain-community 0.3.7  -> 0.3.27
+#     - langchain-text-splitters 0.3.2 -> 0.3.9 (required by 0.3.27)
+#     - langchain-chroma 0.1.4     -> 0.2.6 (numpy 2 support)
+#     - chromadb 0.5.20            -> 1.0.21
+#         ChromaDB 0.5.20 needs chroma-hnswlib 0.7.6, which has no Python 3.13
+#         wheel and tries to compile with MSVC. 1.0.21 is the earliest 1.x that
+#         no longer needs chroma-hnswlib at runtime.
+#     - pydantic 2.9.2             -> 2.10.6 (Python 3.13 wheels)
+#   New explicit pin (was previously pulled implicitly):
+#     - langsmith==0.3.45: LangChain 0.3.27 has no upper bound on langsmith, so
+#       pip would otherwise install a 2026 release that is not compatible with
+#       langchain-core 0.3.x. 0.3.45 is the minimum langchain-core 0.3.86 wants.
+#   Application logic is unchanged; see eval/README.md. The committed chroma_db
+#   was created by ChromaDB 0.5.x; 1.0.21 upgrades its schema in place on first
+#   open. The upgrade was verified lossless (same 14 chunks and metadata).
+#
+# Phase 2 evaluation:
+#   tiktoken is used by eval/run_eval.py to count tokens for the cost estimate.
+#   It was already installed as a langchain-openai dependency; it is pinned here
+#   so the eval does not silently depend on a transitive package.
+#
+# Phase 3 tests:
+#   pytest runs the offline suite in tests/. TestClient needs httpx, which is
+#   already a FastAPI/Starlette dependency.
+langchain==0.3.27
+langsmith==0.3.45
 langchain-openai==0.2.9
-langchain-community==0.3.7
-langchain-chroma==0.1.4
-langchain-text-splitters==0.3.2
-chromadb==0.5.20
+langchain-community==0.3.27
+langchain-chroma==0.2.6
+langchain-text-splitters==0.3.9
+chromadb==1.0.21
 fastapi==0.115.5
 uvicorn==0.32.1
 streamlit==1.40.1
 python-dotenv==1.0.1
-pydantic==2.9.2
+pydantic==2.10.6
+tiktoken==0.14.0
+pytest==9.2.0

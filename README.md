@@ -45,6 +45,9 @@ ecommerce_support_bot/
 ├── agent.py                   # The LangChain agent (brain of the bot)
 ├── main.py                    # FastAPI backend (optional, for API access)
 ├── app_streamlit.py           # Chat UI you actually use
+├── tests/                     # Offline pytest suite (no API calls)
+├── eval/                      # Golden set + evaluation harness
+├── pytest.ini                 # Test configuration
 ├── requirements.txt           # List of packages to install
 └── .env.example               # Template for your API key
 ```
@@ -127,6 +130,16 @@ streamlit run app_streamlit.py
 
 This opens a proper chat window in your browser at `http://localhost:8501`.
 
+Each assistant response also shows an estimated groundedness score, support
+status, and a short explanation. The estimate compares answer wording and
+specific numeric details with relevant retrieved policy text and tool results.
+It is a local text-evidence estimate, not guaranteed factual accuracy, and it
+does not make an additional OpenAI call. It uses lexical overlap and numeric
+fact checks; paraphrases and subtle semantic contradictions may be scored
+imperfectly. The `/chat` API keeps the existing `reply` field and also returns
+`answer`, `groundedness_score`, `assessment_status`,
+`assessment_explanation`, and `evidence_available`.
+
 ---
 
 ## 🔁 Quick reference — every time you want to use the bot again
@@ -140,13 +153,41 @@ streamlit run app_streamlit.py
 
 ---
 
+## 🧪 Running the tests
+
+```bash
+python -m pytest
+```
+
+The suite is **offline and free**: the LLM is replaced with a scripted fake, and
+embeddings are replaced with a deterministic hash-based fake. Nothing calls
+OpenAI, so no API key or credit is needed.
+
+It covers:
+
+- the three order tools, against a **temporary copy** of `orders.db`,
+- the policy files, chunking, and the committed Chroma store,
+- the FastAPI `/` and `/chat` endpoints, including invalid requests,
+- the agent's tools, prompt and per-session memory (with a fake LLM),
+- regressions: the DB schema/statuses, all 30 orders, key policy rules, and the
+  Phase 1 golden-set validator.
+
+A guard hashes `data/orders.db`, `data/seed_data.py`, the policy files and the
+committed `chroma_db` before and after the run. If a test ever modifies them,
+the session fails.
+
+One optional test uses real embeddings to prove semantic search still works. It
+is skipped by default; run it explicitly with `RUN_LIVE_TESTS=1 python -m pytest
+-m live` (costs a fraction of a cent).
+
+---
+
 ## 🛠️ Troubleshooting
 
 **"ImportError: cannot import name 'create_openai_tools_agent' from 'langchain.agents'"**
-This means a newer, incompatible version of LangChain got installed. Fix it by reinstalling the exact versions this project needs:
+This means a newer, incompatible version of LangChain got installed. Reinstall the exact versions this project pins:
 ```bash
-pip uninstall langchain langchain-openai langchain-community langchain-chroma langchain-text-splitters -y
-pip install langchain==0.3.7 langchain-openai==0.2.9 langchain-community==0.3.7 langchain-chroma==0.1.4 langchain-text-splitters==0.3.2
+pip install -r requirements.txt
 ```
 
 **"No module named 'langchain'" (or similar)**

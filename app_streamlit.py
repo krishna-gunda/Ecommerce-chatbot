@@ -26,10 +26,34 @@ if "bot" not in st.session_state:
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
+
+def render_assessment(message):
+    score = message.get("groundedness_score")
+    status = message.get("assessment_status", "Assessment unavailable")
+    explanation = message.get(
+        "assessment_explanation",
+        "Unable to verify this answer from available sources.",
+    )
+
+    st.markdown("**Answer correctness assessment**")
+    if score is None:
+        st.caption("Groundedness score: unavailable")
+    else:
+        st.metric("Groundedness estimate", f"{score}/100")
+    st.caption(f"Status: {status}")
+    st.markdown("**Why this score?**")
+    st.write(explanation)
+    evidence_available = message.get("evidence_available", False)
+    st.caption(f"Evidence available: {'Yes' if evidence_available else 'No'}")
+    st.caption("Automated evidence-support estimate, not guaranteed factual accuracy.")
+
+
 # Show previous messages
 for message in st.session_state.messages:
     with st.chat_message(message["role"]):
         st.write(message["content"])
+        if message["role"] == "assistant":
+            render_assessment(message)
 
 # Chat input box
 user_input = st.chat_input("Type your question here...")
@@ -49,5 +73,19 @@ if user_input:
             )
             reply = result["output"]
             st.write(reply)
+            assessment = {
+                "groundedness_score": result.get("groundedness_score"),
+                "assessment_status": result.get(
+                    "assessment_status", "Assessment unavailable"
+                ),
+                "assessment_explanation": result.get(
+                    "assessment_explanation",
+                    "Unable to verify this answer from available sources.",
+                ),
+                "evidence_available": result.get("evidence_available", False),
+            }
+            render_assessment(assessment)
 
-    st.session_state.messages.append({"role": "assistant", "content": reply})
+    st.session_state.messages.append(
+        {"role": "assistant", "content": reply, **assessment}
+    )

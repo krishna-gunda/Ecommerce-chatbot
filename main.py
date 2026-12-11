@@ -13,6 +13,7 @@ Then visit http://127.0.0.1:8000/docs to test it directly in the browser.
 from fastapi import FastAPI
 from pydantic import BaseModel
 from agent import build_agent
+from groundedness import unavailable_assessment
 
 app = FastAPI(title="E-commerce Support Bot API")
 
@@ -30,6 +31,11 @@ class ChatRequest(BaseModel):
 
 class ChatResponse(BaseModel):
     reply: str
+    answer: str
+    groundedness_score: int | None
+    assessment_status: str
+    assessment_explanation: str
+    evidence_available: bool
 
 
 @app.get("/")
@@ -43,4 +49,16 @@ def chat(request: ChatRequest):
         {"input": request.message},
         config={"configurable": {"session_id": request.session_id}}
     )
-    return ChatResponse(reply=result["output"])
+    assessment = {
+        key: result.get(key)
+        for key in (
+            "groundedness_score",
+            "assessment_status",
+            "assessment_explanation",
+            "evidence_available",
+        )
+    }
+    if assessment["assessment_status"] is None:
+        assessment = unavailable_assessment()
+    answer = result["output"]
+    return ChatResponse(reply=answer, answer=answer, **assessment)
